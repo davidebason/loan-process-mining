@@ -4,8 +4,8 @@
 --
 -- Reads: events, offers, case_durations, transitions (sql/01 to sql/06)
 --
--- PIPELINE.md invariant 9 says every number in the prose traces to code in the
--- repository. Files 01 to 07 answer the four analytical questions, but several
+-- Every number in the prose should trace to code in the repository. Files
+-- 01 to 07 answer the four analytical questions, but several
 -- headline figures are totals or shares computed across their output rather
 -- than printed by any of them. This file closes that gap. Each section names
 -- the sentence in REPORT.md it supports, so a reader can go from a figure in
