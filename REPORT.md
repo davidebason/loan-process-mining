@@ -4,7 +4,7 @@ A process-mining study of a Dutch bank: 31,509 consumer loan applications, produ
 
 ## Summary of findings
 
-- **A third of all elapsed time is an automatic timer running out**
+- **30% of all elapsed time is an automatic timer running out**
   Cancellations peak sharply 30 days after the last offer was sent, with a standard deviation of a few hours, and the 7,932 applications forming that peak are all closed by one system account. That is **€133.8m of principal, 23.5% of everything the bank offers**, expiring without a decision. These are also the slowest applications in the process: a median of 31.6 days against 14.8 for the ones that are accepted. The bank attempts contact only within the first **4 days (median) to chase a response to the same offer; the remaining 26 are silent**.
 - **The delay is independent of the loan amount**
   Customers who accept take a median of 7.0 days to answer, the same in every fifth of the loan sizes.
@@ -31,7 +31,7 @@ Every question was answered in hand-written SQL against the full event log, load
 
 Two decisions shaped everything downstream and are recorded in [`DATA.md`](DATA.md): what counts as a transition between two events, and what counts as a repetition. Reasonable people could decide both differently. Findings 1, 2 and 4 do not depend on either choice. Finding 3 does, and `DATA.md` records the two definitions that were tried and rejected.
 
-## Finding 1: a third of all elapsed time is an automatic timer running out
+## Finding 1: 30% of all elapsed time is an automatic timer running out
 
 **10,431 applications (33%) end in cancellation.** They are not one thing:
 
@@ -40,7 +40,7 @@ Two decisions shaped everything downstream and are recorded in [`DATA.md`](DATA.
 
 ![Time from the last offer to resolution](figures/offer_response.png)
 
-The transitions that end in that automatic cancellation account for **215,677 days, 31.3% of all elapsed time in the process.** It is the largest single consumer of time in the process, larger than document chasing, offer re-creation and validation combined.
+The transitions that end in that automatic cancellation account for **209,619 days, 30.4% of all elapsed time in the process.** It is the largest single consumer of time in the process, larger than document chasing, offer re-creation and validation combined.
 
 And no one touches it. For those 7,932 applications the bank makes its last contact a median of **3.94 days** after sending the offer, then waits for the timer. Measured from the last action by **any human** to the automated cancellation, the median is **26.8 days**, totalling **212,886 application-days, 30.9% of all elapsed time in the process**.
 

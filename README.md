@@ -16,7 +16,7 @@ Process mining on 31,509 consumer loan applications from a Dutch bank's event lo
 
 **A median application takes 19 days and receives about 26 minutes of work.**
 
-Of 690,035 application-days processed over 397 days, 565: **0.08%**, were spent handling applications. Nearly a third of the total is an automated 30-day timer running out on customers who never replied, and one day in seven is a step being done a second time.
+Of 690,035 application-days processed over 397 days, 565: **0.08%**, were spent handling applications. 30% of the total is an automated 30-day timer running out on customers who never replied, and one day in seven is a step being done a second time.
 
 ![Time from the last offer to resolution](figures/offer_response.png)
 

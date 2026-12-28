@@ -2,7 +2,8 @@
 --
 -- Regenerates every figure quoted in REPORT.md that no other file produces.
 --
--- Reads: events, offers, case_durations, transitions (sql/01 to sql/06)
+-- Reads: events, offers, case_durations, cancellations, transitions
+--        (sql/01 to sql/06)
 --
 -- Every number in the prose should trace to code in the repository. Files
 -- 01 to 07 answer the four analytical questions, but several
@@ -52,25 +53,30 @@ FROM transitions
 
 
 -- ===========================================================================
--- B. Finding 1: "215,677 days, 31.3% of all elapsed time".
---    The transitions that end in the automatic cancellation.
+-- B. Finding 1: "209,619 days, 30.4% of all elapsed time".
+--    The transitions that end in the automatic cancellation of a sent offer,
+--    beside the cancellations that are not the timer.
 -- ===========================================================================
 .print
 .print === B. the expiry clock as a share of all elapsed time ===
 SELECT
-    COUNT(*)                                                          AS transitions,
-    COUNT(DISTINCT case_id)                                           AS applications,
+    CASE WHEN c.offer_expired THEN 'timer'
+         WHEN c.is_automated  THEN 'automatic, no offer sent'
+         ELSE 'cancelled by staff' END                                AS cancelled_by,
+    COUNT(DISTINCT t.case_id)                                         AS applications,
     ROUND(SUM(gap_seconds) / 86400.0)                                 AS days,
     ROUND(100.0 * SUM(gap_seconds)
           / (SELECT SUM(gap_seconds) FROM transitions), 1)            AS pct_of_all_elapsed,
     ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY gap_seconds) / 86400.0, 2) AS median_days
-FROM transitions
+FROM transitions t JOIN cancellations c ON c.case_id = t.case_id
 WHERE to_activity = 'A_Cancelled' AND to_transition = 'complete'
+GROUP BY 1
+ORDER BY days DESC
 ;
 
 
 -- ===========================================================================
--- C. Finding 1: "213,200 application-days, 30.9% of all elapsed time",
+-- C. Finding 1: "212,886 application-days, 30.9% of all elapsed time",
 --    measured from the last action by any human to the automated cancellation.
 --    User_1 is the system account established in analysis/01 and analysis/03.
 -- ===========================================================================
