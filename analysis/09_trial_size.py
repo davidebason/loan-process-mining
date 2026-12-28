@@ -1,13 +1,13 @@
 """How large would the day-14 trial have to be, and how long would it take?
 
-Supports the sizing quoted in REPORT.md: "roughly 3,000 applications over two
-months detects any effect above three percentage points".
+Supports the sizing quoted in REPORT.md: roughly 2,300 applications detect an
+effect of five percentage points, and 6,300 an effect of three.
 
 The control acceptance rate and the eligible population both come from
-analysis/08 section H, which measures applications still unresolved fourteen
-days after the last offer was sent. Nothing here reads the database; it is
-arithmetic on those two figures, kept in the repository so the sizing can be
-rerun when they change.
+analysis/08 section H, which measures applications whose offer has gone fourteen
+days without an answer. Nothing here reads the database; it is arithmetic
+on those two figures, kept in the repository so the sizing can be rerun when
+they change.
 
 Run:  python analysis/09_trial_size.py
 """
@@ -20,8 +20,8 @@ Z_ALPHA = 1.959964
 Z_BETA = 0.841621
 
 # From analysis/08 section H.
-CONTROL_RATE = 0.399
-ELIGIBLE_PER_YEAR = 16_727
+CONTROL_RATE = 0.223
+ELIGIBLE_PER_YEAR = 11_711
 
 # From analysis/08 section E: the mean principal on an offer that lapsed.
 MEAN_LAPSED_PRINCIPAL = 16_864

@@ -4,12 +4,12 @@ One figure, because it has to carry the whole recommendation. It shows the
 problem and the reason the obvious fix fails, in the same axes:
 
   - Cancellations pile against a wall at day 30. That wall is an automated
-    expiry, not a customer decision: 7,932 of them land within four hours of
-    30.0 days after the last offer was sent, a standard deviation of 0.156
-    days against 16.4 for the human cancellations.
-  - Acceptances are still arriving well past day 14, which is why shortening
-    the expiry to 14 days costs 6,880 conversions (39.9%) to save 3.5 days
-    of median cycle time.
+    expiry, not a customer decision: 7,932 of them land a median of 30.7 days
+    after the last offer was sent, with a standard deviation of 0.16 days
+    against 16.4 for the human cancellations.
+  - Customers who go on to accept are still answering past day 14, which is
+    why shortening the expiry to 14 days costs 2,613 conversions (15.2%) to
+    save 3.5 days of median cycle time.
 
 Run:  python figures/make_figure.py
 Reads data/processed/loans.duckdb, writes figures/offer_response.png.
@@ -34,26 +34,40 @@ REPO = Path(__file__).resolve().parents[1]
 DB_PATH = REPO / "data" / "processed" / "loans.duckdb"
 OUT_PATH = REPO / "figures" / "offer_response.png"
 
-# Days from the last offer being sent to the case reaching a terminal state.
+# Accepted: the longest the customer left an offer unanswered, as measured in
+# analysis/02 section 4, because the timer stops at the return and restarts at
+# each new offer. Cancelled: days from the last offer sent to the cancellation.
 QUERY = """
-WITH last_offer AS (
-    SELECT case_id, MAX(event_time) AS sent_at
-    FROM events
-    WHERE activity LIKE 'O_Sent%' AND transition = 'complete'
+WITH first_return AS (
+    SELECT case_id, MIN(event_time) AS returned_at
+    FROM events WHERE activity = 'O_Returned'
     GROUP BY case_id
 ),
-terminal AS (
-    SELECT case_id, activity AS outcome, MIN(event_time) AS resolved_at
+clock AS (
+    SELECT case_id, event_time,
+           LEAD(event_time) OVER (PARTITION BY case_id ORDER BY event_time) AS next_time
     FROM events
-    WHERE transition = 'complete'
-      AND activity IN ('A_Pending', 'A_Cancelled', 'A_Denied')
-    GROUP BY case_id, activity
+    WHERE starts_with(activity, 'O_Sent') OR activity = 'O_Returned'
+),
+last_offer AS (
+    SELECT case_id, MAX(event_time) AS sent_at
+    FROM events
+    WHERE starts_with(activity, 'O_Sent')
+    GROUP BY case_id
 )
-SELECT t.outcome,
-       (epoch(t.resolved_at) - epoch(o.sent_at)) / 86400.0 AS days
-FROM terminal t
-JOIN last_offer o USING (case_id)
-WHERE t.resolved_at >= o.sent_at
+SELECT 'A_Pending' AS outcome,
+       MAX(epoch(c.next_time) - epoch(c.event_time)) / 86400.0 AS days
+FROM clock c
+JOIN first_return f ON f.case_id = c.case_id
+JOIN events a ON a.case_id = c.case_id AND a.activity = 'A_Pending'
+WHERE c.event_time < f.returned_at
+GROUP BY c.case_id
+UNION ALL
+SELECT 'A_Cancelled',
+       (epoch(e.event_time) - epoch(o.sent_at)) / 86400.0
+FROM events e
+JOIN last_offer o ON o.case_id = e.case_id
+WHERE e.activity = 'A_Cancelled' AND e.event_time >= o.sent_at
 """
 
 EXPIRY_DAYS = 30
@@ -106,11 +120,11 @@ def build(series: dict[str, list[float]], excluded: dict[str, int]) -> plt.Figur
 
     ax.axvline(EXPIRY_DAYS, color=INK, lw=1.1, ls="--", zorder=5)
     ax.annotate(
-        "7,932 cancellations land within four hours of\n"
-        "30.0 days, a standard deviation of 0.16 days.\n"
-        "This is an automated expiry, not a decision.",
+        "7,932 cancellations at a median of\n"
+        "30.7 days, standard deviation 0.16:\n"
+        "an automated expiry, not a decision.",
         xy=(EXPIRY_DAYS - 0.4, top * 0.96),
-        xytext=(EXPIRY_DAYS - 5.5, top * 0.70),
+        xytext=(EXPIRY_DAYS - 2.5, top * 0.70),
         color=INK,
         fontsize=9.5,
         ha="right",
@@ -121,9 +135,10 @@ def build(series: dict[str, list[float]], excluded: dict[str, int]) -> plt.Figur
     ax.axvspan(PROPOSED_CUT, XMAX, color="#000000", alpha=0.045, zorder=0)
     ax.axvline(PROPOSED_CUT, color=INK, lw=1.1, ls=":", zorder=5)
     ax.annotate(
-        "Cutting the expiry to 14 days removes\n"
-        "everything shaded: 3.5 days of median\n"
-        "cycle time saved, 6,880 conversions lost.",
+        "Cutting the expiry to 14 days loses\n"
+        "the blue bars in the shaded area:\n"
+        "2,613 conversions, to save 3.5 days\n"
+        "of median cycle time.",
         xy=(PROPOSED_CUT + 0.6, top * 0.40),
         color=INK,
         fontsize=9.5,
@@ -131,7 +146,9 @@ def build(series: dict[str, list[float]], excluded: dict[str, int]) -> plt.Figur
         va="center",
     )
 
-    ax.set_xlabel("Days from the last offer being sent to the application being resolved")
+    ax.set_xlabel(
+        "Days an offer waited: for the customer's answer (accepted), or until the cancellation"
+    )
     ax.set_ylabel("Applications")
     ax.set_xlim(0, XMAX)
     ax.set_title(
@@ -154,9 +171,10 @@ def build(series: dict[str, list[float]], excluded: dict[str, int]) -> plt.Figur
     fig.text(
         0.125,
         -0.02,
-        "BPI Challenge 2017. Applications resolved within 45 days of the last offer; "
+        "BPI Challenge 2017. Accepted: the longest wait for an answer after any offer; "
+        "cancelled: from the last offer.\n"
         f"{excluded['A_Pending']} accepted and {excluded['A_Cancelled']} cancelled "
-        "cases fall outside that window. "
+        "applications waited over 45 days. "
         "Source: sql/05_cancellation_gaps.sql, analysis/01, analysis/02.",
         fontsize=8,
         color=MUTED,
