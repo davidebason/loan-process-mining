@@ -270,33 +270,50 @@ ORDER BY cd.outcome
 
 
 -- ===========================================================================
--- H. Recommendation: "16,727 applications are still open at day 14: 40% of
---    them go on to accept anyway, and 52% go on to lapse."
+-- H. Recommendation: "11,711 applications go 14 days without an answer: 22% go
+--    on to accept anyway, 71% are cancelled, 10% receive another offer."
 --    This is the trial's eligible population and its control base rate.
+--
+--    An application enters on the first offer that has gone 14 days with no
+--    return, no new offer and no decision: everything the bank could know on
+--    the day it would make the contact. The ones that accept are the
+--    conversions analysis/02 counts as lost to a 14-day expiry.
 -- ===========================================================================
 .print
 .print === H. the day-14 pool, and what happens to it ===
-WITH sent AS (
-    SELECT case_id, MAX(event_time) AS sent_at
+WITH clock AS (
+    SELECT case_id, activity, event_time,
+           LEAD(event_time) OVER (PARTITION BY case_id ORDER BY event_time) AS next_time
     FROM events
-    WHERE starts_with(activity, 'O_Sent') AND transition = 'complete'
+    WHERE starts_with(activity, 'O_Sent')
+       OR activity IN ('O_Returned', 'A_Pending', 'A_Cancelled', 'A_Denied')
+),
+first_return AS (
+    SELECT case_id, MIN(event_time) AS returned_at
+    FROM events WHERE activity = 'O_Returned'
     GROUP BY case_id
 ),
-resolved AS (
-    SELECT case_id,
-           MIN(event_time)                  AS resolved_at,
-           MIN_BY(activity, event_time)     AS outcome
-    FROM events
-    WHERE transition = 'complete'
-      AND activity IN ('A_Pending', 'A_Cancelled', 'A_Denied')
-    GROUP BY case_id
+silent AS (
+    SELECT c.case_id, MIN(c.event_time) AS sent_at
+    FROM clock c LEFT JOIN first_return f ON f.case_id = c.case_id
+    WHERE starts_with(c.activity, 'O_Sent')
+      AND (f.returned_at IS NULL OR c.event_time < f.returned_at)
+      AND (c.next_time IS NULL OR epoch(c.next_time) - epoch(c.event_time) > 14 * 86400)
+    GROUP BY c.case_id
+),
+later_offer AS (
+    SELECT DISTINCT s.case_id
+    FROM silent s JOIN events e ON e.case_id = s.case_id
+    WHERE starts_with(e.activity, 'O_Sent') AND e.event_time > s.sent_at
 )
 SELECT
-    COUNT(*)                                                                AS open_at_day_14,
-    COUNT(*) FILTER (WHERE outcome = 'A_Pending')                           AS eventually_accept,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE outcome = 'A_Pending') / COUNT(*), 1) AS pct_accept,
-    COUNT(*) FILTER (WHERE outcome = 'A_Cancelled')                         AS eventually_lapse,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE outcome = 'A_Cancelled') / COUNT(*), 1) AS pct_lapse
-FROM sent JOIN resolved USING (case_id)
-WHERE (epoch(resolved_at) - epoch(sent_at)) / 86400.0 > 14
+    COUNT(*)                                                                      AS silent_at_day_14,
+    COUNT(*) FILTER (WHERE cd.outcome = 'A_Pending')                              AS eventually_accept,
+    ROUND(100.0 * COUNT(*) FILTER (WHERE cd.outcome = 'A_Pending') / COUNT(*), 1) AS pct_accept,
+    COUNT(*) FILTER (WHERE cd.outcome = 'A_Cancelled')                            AS eventually_cancelled,
+    ROUND(100.0 * COUNT(*) FILTER (WHERE cd.outcome = 'A_Cancelled') / COUNT(*), 1) AS pct_cancelled,
+    ROUND(100.0 * COUNT(l.case_id) / COUNT(*), 1)                                 AS pct_later_offer
+FROM silent s
+JOIN case_durations cd ON cd.case_id = s.case_id
+LEFT JOIN later_offer l ON l.case_id = s.case_id
 ;
