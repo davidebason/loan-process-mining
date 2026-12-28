@@ -36,13 +36,14 @@ WHERE a.activity = 'O_Accepted';
 
 .print === 1. is the accepted offer always the last one sent? ===
 -- If it were, MAX(sent time) per case would be a valid shortcut. It is not:
--- 2,541 of 17,228 successes accepted an earlier offer, so the join above must
+-- 1,094 of 17,228 successes accepted an earlier offer, so the join above must
 -- key on offer_id.
 WITH per_case AS (
     SELECT
         case_id,
         MAX(CASE WHEN activity = 'O_Accepted' THEN offer_id END)         AS accepted_offer,
-        MAX(CASE WHEN starts_with(activity, 'O_Sent') THEN offer_id END) AS last_sent_offer,
+        MAX_BY(offer_id, event_time)
+            FILTER (WHERE starts_with(activity, 'O_Sent'))               AS last_sent_offer,
         COUNT(*) FILTER (WHERE starts_with(activity, 'O_Sent'))          AS n_sent
     FROM events GROUP BY case_id
 )
