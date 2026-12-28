@@ -20,9 +20,9 @@ Of 690,035 application-days processed over 397 days, 565: **0.08%**, were spent 
 
 ![Time from the last offer to resolution](figures/offer_response.png)
 
-7,932 cancellations land within four hours of 30.0 days after the last offer, a standard deviation of 0.16 days. That is not customers declining; it is a rule firing.
+7,932 cancellations land a median of 30.7 days after the last offer, with a standard deviation of 0.16 days. That is not customers declining; it is a rule firing.
 
-**The obvious fix loses.** Shortening the expiry to 14 days saves 3.5 days of median cycle time and destroys 39.9% of conversions, €139.1m of principal. Tested at five thresholds; it loses at every one. The recommendation is instead to act in the 26.8 days of silence that precede the timer, and to test it in a randomised trial rather than deploy it, because the observational relationship between chasing and acceptance is confounded.
+**The obvious fix does not pay.** Shortening the expiry to 14 days saves 3.5 days of median cycle time and loses 15.2% of conversions, €51.9m of principal. At 21 and 25 days it loses less, and the median does not move at all. The recommendation is instead to act in the 26.8 days of silence that precede the timer, and to test it in a randomised trial rather than deploy it, because the observational relationship between chasing and acceptance is confounded.
 
 ## How it was built
 

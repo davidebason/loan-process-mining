@@ -227,37 +227,53 @@ A standard deviation of 0.155 days, **3 hours 40 minutes**, across 7,932 cases i
 
 **Consequence for the analysis.** 7,953 applications: 25.2% of the entire year's volume, were idle for a month and then closed by a scheduled job with no human involvement. They are the largest single block of dead time in the process. Reporting cancelled cases as one group hides this entirely.
 
-### Offer size barely affects how long a customer takes to accept
+### The expiry clock stops when the customer returns the offer
+
+No source documents what stops the 30-day timer. We infer it from the applications still open 30 days after their last offer was sent (`analysis/02_dt_days_timeout.sql`, section 3):
+
+| The offer was returned | Open at day 30 | Cancelled by the timer |
+|---|---:|---:|
+| Never | 8,010 | 7,932 |
+| Between the last offer and day 30 | 1,481 | **0** |
+| At another time | 74 | **0** |
+
+`O_Returned` is the customer sending the offer back. `O_Accepted` follows it by a median of 4.07 days, because the bank validates in between. All 17,228 accepted offers have a return, and none of the 7,953 automated cancellations has one anywhere in the case.
+
+**Consequence for the cost of a shorter expiry.** We measure the wait to `O_Returned`, not to `O_Accepted`, since a customer who has already answered is not lost to the timer. A sent offer restarts the clock, so the headline measure is the **longest silence**: the longest stretch from any offer sent to the next one sent, or to the first one returned.
+
+**Check against today's rule.** At 30 days nothing should be lost, since every one of these customers was accepted under that rule. The longest silence gives 0.1%; measuring to `O_Accepted` would give 6.9%.
+
+**Risk accepted.** Both the stop at the return and unchanged customer behaviour are assumptions. If customers answer sooner under a shorter deadline, the true loss is smaller.
+
+### Offer size does not affect how long a customer takes to answer
 
 **Hypothesis tested and rejected.** If larger loans took materially longer to consider, then shortening the offer expiry would destroy disproportionately large loans, and the cost of that change would be understated by a headcount alone. Three tests, all pointing the same way.
 
-**1, Acceptance delay by offer size**, across successful cases:
+**1, The customer's answer and the bank's validation, by offer size**, across successful cases (`analysis/04_offer_size.sql`):
 
-| quintile | offered amount | n | median days to accept |
-|---|---|---|---|
-| 1 | EUR 5,000-8,000 | 3,446 | 11.68 |
-| 2 | EUR 8,000-14,000 | 3,446 | 11.79 |
-| 3 | EUR 14,000-18,000 | 3,446 | 11.97 |
-| 4 | EUR 18,000-27,000 | 3,445 | 12.15 |
-| 5 | EUR 27,000-75,000 | 3,445 | 13.81 |
+| quintile | offered amount | n | median days, sent to returned | median days, returned to accepted |
+|---|---|---|---|---|
+| 1 | EUR 5,000-8,000 | 3,446 | 6.97 | 3.22 |
+| 2 | EUR 8,000-14,000 | 3,446 | 6.93 | 3.87 |
+| 3 | EUR 14,000-18,000 | 3,446 | 7.03 | 3.91 |
+| 4 | EUR 18,000-27,000 | 3,445 | 7.01 | 3.95 |
+| 5 | EUR 27,000-75,000 | 3,445 | 7.04 | 5.79 |
 
-Monotone across all five, so the effect is real rather than noise. But the largest quintile takes only 2.1 days longer than the smallest, on a base of about 12.
+The customer's answer takes 7 days whatever the amount. The bank's validation is what lengthens with the loan.
 
-**2, Correlation.** Pearson r between `offered_amount` and days-to-accept is **0.086** (0.082 against log amount). That is r-squared below 0.008: offer size explains under 1% of the variation.
+**2, Correlation.** Pearson r between `offered_amount` and days to the return is **0.021** (0.019 against log amount): offer size explains nothing measurable of the variation.
 
-**3, The decisive comparison.** If size mattered, the share of *principal* lost under a shortened expiry would run well above the share of *conversions* lost. It does not:
+**3, The decisive comparison.** If size mattered, the share of *principal* lost under a shortened expiry would run well above the share of *conversions* lost. It does not (`analysis/02_dt_days_timeout.sql`, section 5):
 
 | expiry threshold | % conversions lost | % principal lost | difference |
 |---|---|---|---|
-| 7 days | 83.7 | 84.9 | +1.2 |
-| 14 days | 39.9 | 42.7 | +2.8 |
-| 21 days | 18.6 | 19.9 | +1.3 |
-| 25 days | 12.1 | 13.6 | +1.5 |
-| 30 days | 6.9 | 7.9 | +1.0 |
+| 7 days | 53.7 | 55.1 | +1.4 |
+| 14 days | 15.2 | 15.9 | +0.7 |
+| 21 days | 4.9 | 5.5 | +0.6 |
+| 25 days | 2.4 | 2.8 | +0.4 |
+| 30 days | 0.1 | 0.2 | +0.1 |
 
-Offers lost at a 14-day cut-off are roughly 7% larger than the average accepted offer. Consistent, and immaterial.
-
-**Conclusion.** The cost of a shorter expiry is not driven by large loans. It is driven by the fact that the *typical* customer takes about twelve days to accept, whatever the amount: so any deadline near two weeks cuts close to the middle of the distribution rather than at its tail. Reporting conversions lost is therefore sufficient; principal lost tracks it almost exactly and adds precision rather than a different conclusion.
+**Conclusion.** The cost of a shorter expiry is not driven by large loans. The typical customer answers in a week, whatever the amount, so a deadline near two weeks cuts the slowest seventh of those who accept. Reporting conversions lost is therefore sufficient; principal lost tracks it closely.
 
 ### What the log can and cannot establish about chasing
 

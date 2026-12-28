@@ -7,7 +7,7 @@ A process-mining study of a Dutch bank: 31,509 consumer loan applications, produ
 - **A third of all elapsed time is an automatic timer running out**
   Cancellations peak sharply 30 days after the last offer was sent, with a standard deviation of a few hours, and the 7,932 applications forming that peak are all closed by one system account. That is **€133.8m of principal, 23.5% of everything the bank offers**, expiring without a decision. These are also the slowest applications in the process: a median of 31.6 days against 14.8 for the ones that are accepted. The bank attempts contact only within the first **4 days (median) to chase a response to the same offer; the remaining 26 are silent**.
 - **The delay is independent of the loan amount**
-  Median acceptance time moves only from 11.7 to 13.8 days across a tenfold range of loan size.
+  Customers who accept take a median of 7.0 days to answer, the same in every fifth of the loan sizes.
 - **Re-creating offers and chasing documents account for most of the repeated work**
   Two loops out of forty-nine carry 64% of all repetition and 9.3% of the entire process-time. They are not equivalent: one appears to serve the customer, the other to burden them.
 - **Waiting between actions is what is slow, not handling**
@@ -16,7 +16,7 @@ A process-mining study of a Dutch bank: 31,509 consumer loan applications, produ
 ## Summary of recommendations
 
 - **Do not shorten the offer expiry.** 
-  Tested at five thresholds, it loses at every one. Cutting 30 days to 14 saves 3.5 days of median cycle time and costs 39.9% of conversions, €139.1m of principal.
+  Cutting 30 days to 14 saves 3.5 days of median cycle time and costs 15.2% of conversions, €51.9m of principal. At 21 and 25 days the cost is smaller, but the median cycle time does not improve at all.
 - **Act on the silent window instead.** 
   The problem is not the timer's length but the 26.8 days of silence before it fires, during which 7,932 applications are closed without anyone having decided anything.
   **Test one further contact at around day 14**, as a randomised trial rather than a rollout. The observational link between chasing and acceptance is confounded, so the data justifies testing the intervention, not deploying it.
@@ -60,7 +60,7 @@ The bank's chasing behaviour is fixed and short: 71.7% of applications receive e
 
 Two hypotheses about *which* applications are slow were tested, and both were rejected. Recording a rejected hypothesis matters as much as recording a confirmed one: it is what rules an intervention out.
 
-**Loan size does not explain response time.** Applicants took a median of 11.7 days to accept the smallest fifth of offers (€5,000 to €8,000) and 13.8 days for the largest (€27,000 to €75,000). A two-day difference across a tenfold range in loan size does not support giving large loans different treatment. That was the intuitive hypothesis, and it is the one the data rejects.
+**Loan size does not explain response time.** Customers who accept return the offer after a median of 7.0 days, for the smallest fifth of offers (€5,000 to €8,000) and the largest (€27,000 to €75,000) alike. What does grow with the loan is the bank's own validation after the return, from a median of 3.2 days to 5.8. So the customer's side gives no reason to treat large loans differently. That was the intuitive hypothesis, and it is the one the data rejects.
 
 **Cancellation concentrates in a mechanism, not a customer segment.** 76% of all cancellations are produced by one automated rule, a far more useful concentration than any demographic split, because a rule can be changed on Monday.
 
@@ -118,8 +118,19 @@ But the conclusion is robust to the measurement being badly wrong. At twenty tim
   Of the two large loops, this is the one with no offsetting benefit. Re-creating an offer is associated with a *higher* acceptance rate; chasing documents is associated with nothing except delay, 38,111 days of it. Repetition at that step points at the clarity of the bank's own instructions, not at the applicant.
 
 - **Do not shorten the offer expiry.** 
-  It is the obvious move and it was tested at 7, 14, 21, 25 and 30 days. **It loses at every threshold**.
-  Cutting the expiry from 30 days to 14 would reduce median cycle time from 19.1 to 15.5 days and free roughly 127,000 application-days. It would also destroy **6,880 conversions: 39.9% of all accepted applications**, because customers are still accepting well past day 14. In lending terms: **€139.1m of principal (42.7%) and €27.8m of gross interest (42.9%)**. The loss shrinks as the threshold rises but never disappears: **19.9% of principal at 21 days, 13.6% at 25**, and 7.9% even at 30.
+  It is the obvious move, and we tested it at 7, 14, 21 and 25 days. **A shorter expiry either costs too much or does not speed up the typical application.**
+
+  | expiry | conversions lost | principal lost | median cycle time | application-days freed |
+  |---|---:|---:|---:|---:|
+  | 30 days (today) | | | 19.1 days | |
+  | 25 days | 420 (2.4%) | €9.3m (2.8%) | 19.1 days | 39,660 |
+  | 21 days | 848 (4.9%) | €17.8m (5.5%) | 19.1 days | 71,388 |
+  | **14 days** | **2,613 (15.2%)** | **€51.9m (15.9%)** | **15.5 days** | **126,912** |
+  | 7 days | 9,258 (53.7%) | €179.4m (55.1%) | 12.3 days | 182,436 |
+
+  At 14 days the bank gains 3.5 days and loses about one conversion in seven, with €10.4m of gross interest (16.1%), because those customers had not yet answered. At 21 and 25 days the loss is small, but the days freed all belong to applications that were ending in nothing, so the typical one is no faster.
+
+  We count a conversion as lost when the customer left an offer unanswered for longer than the new expiry. Following only the offer that was accepted gives 13.2% at 14 days instead of 15.2%. Both assume that customers would not answer sooner under a shorter deadline, and that the timer stops when the offer is returned: the log supports this, but nothing documents it (`DATA.md`, "The expiry clock stops when the customer returns the offer").
 - **Act on the silent window instead.** 
   The opportunity is not the length of the timer but the 26.8 days of silence before it fires. 7,932 applications sit untouched for that period and are then closed by a system account without anyone having decided anything. That is **€133.8m of principal and €25.3m of gross interest, 23.5% of everything the bank offers**, expiring without a decision. The bank stops trying on roughly day 8 of a 30-day window.
 
@@ -141,6 +152,6 @@ But the conclusion is robust to the measurement being badly wrong. At twenty tim
 
 - **98 applications (0.3%) were still open** when the extract was taken and never reached a terminal state. They are excluded from outcome analysis rather than counted as failures.
 
-- **Interest is stated gross, not risk-adjusted.** The €27.8m applies the offered rate to the offered principal over the offered term, with no allowance for default, prepayment or funding cost. It overstates the economic loss: though not by enough to change the direction of the recommendation.
+- **Interest is stated gross, not risk-adjusted.** The €10.4m applies the offered rate to the offered principal over the offered term, with no allowance for default, prepayment or funding cost. It overstates the economic loss: though not by enough to change the direction of the recommendation.
 
 - **Nine further data-quality issues** are recorded in [`DATA.md`](DATA.md), including a daylight-saving defect that affected 11.3% of applications and was found by a reconciliation assertion rather than by inspection.
